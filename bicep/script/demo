@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+engine="${CONTAINER_ENGINE:-podman}"
+sdk_image="${BICEP_DOTNET_SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk@sha256:b34bf8cc85260c2a729f6ea4d49e49346bcd5160a0de27b1db0e3a32de9cd371}"
+dev_image="${BICEP_DEV_IMAGE:-localhost/dependabot/dependabot-core-development-docker:latest}"
+fixture_source="$root/bicep/spec/fixtures/projects/issue_15952/main.bicep"
+fixture_dir="$root/bicep/tmp/demo-fixture"
+fixture_marker="$fixture_dir/.dependabot-bicep-demo"
+helper_dir="$root/bicep/helpers/install-dir"
+log_path="$root/bicep/tmp/demo-latest.log"
+mode="${1:---live}"
+changes_file=""
+lock_dir="$root/bicep/tmp/.demo-lock"
+lock_acquired=false
+
+fail() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+cleanup() {
+  [[ -z "$changes_file" ]] || rm -f "$changes_file"
+  if [[ "$lock_acquired" == true ]]; then
+    rmdir "$lock_dir" 2>/dev/null || true
+  fi
+}
+
+report_failure() {
+  status=$?
+  printf '\nBicep demo failed at line %s (exit %s).\n' "$1" "$status" >&2
+  printf 'Fixture: %s\nLog: %s\n' "$fixture_dir" "$log_path" >&2
+  exit "$status"
+}
+
+trap cleanup EXIT
+trap 'report_failure "$LINENO"' ERR
+
+command -v "$engine" >/dev/null || fail "container engine not found: $engine"
+"$engine" info >/dev/null 2>&1 ||
+  fail "$engine is not ready; start the Podman machine or container service"
+"$engine" image exists "$sdk_image" ||
+  fail "native arm64 .NET SDK image is not cached: $sdk_image"
+"$engine" image exists "$dev_image" ||
+  fail "Dependabot development image is not cached: $dev_image"
+[[ -f "$fixture_source" ]] || fail "fixture source not found: $fixture_source"
+
+mkdir -p "$root/bicep/tmp"
+if ! mkdir "$lock_dir" 2>/dev/null; then
+  fail "another Bicep demo is already running (lock: $lock_dir)"
+fi
+lock_acquired=true
+
+if [[ -e "$fixture_dir" && ! -f "$fixture_marker" ]]; then
+  fail "refusing to modify existing non-demo directory: $fixture_dir"
+fi
+
+mkdir -p "$fixture_dir"
+touch "$fixture_marker"
+cp "$fixture_source" "$fixture_dir/main.bicep"
+
+if [[ ! -d "$fixture_dir/.git" ]]; then
+  git -C "$fixture_dir" init --quiet
+fi
+
+git -C "$fixture_dir" config --local user.name "Dependabot Bicep demo fixture"
+git -C "$fixture_dir" config --local user.email "dependabot-bicep-demo@example.invalid"
+git -C "$fixture_dir" add main.bicep "$fixture_marker"
+if ! git -C "$fixture_dir" diff --cached --quiet; then
+  git -C "$fixture_dir" commit --quiet \
+    -m "Prepare Bicep demo fixture" \
+    -m "Drafted by Copilot with GPT-5.6 Sol." \
+    -m "Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>"
+fi
+
+printf 'Original package reference: '
+grep -o "br/public:[^']*" "$fixture_dir/main.bicep"
+printf 'ARM resource API version: '
+grep -o "Microsoft\.Storage/storageAccounts@[0-9-]*" "$fixture_dir/main.bicep"
+
+if [[ ! -x "$helper_dir/bicep-parser" ||
+      "$root/bicep/helpers/BicepParser/Program.cs" -nt "$helper_dir/bicep-parser" ||
+      "$root/bicep/helpers/BicepParser/BicepParser.csproj" -nt "$helper_dir/bicep-parser" ||
+      "$root/bicep/helpers/build" -nt "$helper_dir/bicep-parser" ]]; then
+  printf '\nBuilding the pinned Bicep parser helper for linux-x64...\n'
+  "$engine" run --rm --platform linux/arm64 \
+    -e TARGETARCH=amd64 \
+    -v "$root/bicep/helpers:/opt/bicep/helpers" \
+    -w /opt/bicep/helpers \
+    "$sdk_image" \
+    bash ./build
+else
+  printf '\nUsing existing helper: %s\n' "$helper_dir/bicep-parser"
+fi
+
+case "$mode" in
+  --mocked-tests)
+    printf '\nRunning deterministic mocked-registry component tests...\n'
+    "$engine" run --rm \
+      -e GEM_PATH=/home/dependabot/dependabot-updater/vendor/ruby/4.0.0:/usr/local/lib/ruby/gems/4.0.0 \
+      -e RUBYLIB=/workspace/bicep/lib:/workspace/common/lib:/workspace/bicep/spec \
+      -v "$root:/workspace" \
+      -v "$helper_dir:/opt/bicep/bin:ro" \
+      -w /workspace/bicep \
+      "$dev_image" \
+      ruby /home/dependabot/dependabot-updater/.bundle/bin/rspec spec
+    ;;
+  --live)
+    printf '\nRunning the registered Bicep ecosystem against live public MCR...\n'
+    "$engine" run --rm \
+      -e BUNDLE_GEMFILE=/workspace/updater/Gemfile \
+      -e GEM_PATH=/home/dependabot/dependabot-updater/vendor/ruby/4.0.0:/usr/local/lib/ruby/gems/4.0.0 \
+      -e DEPENDABOT_NATIVE_HELPERS_PATH=/opt \
+      -e GIT_DIR=/demo-fixture/.git \
+      -e GIT_WORK_TREE=/demo-fixture \
+      -v "$root:/workspace" \
+      -v "$helper_dir:/opt/bicep/bin:ro" \
+      -v "$fixture_dir:/demo-fixture" \
+      -v "$fixture_dir:/workspace/tmp/bicep-poc/issue-15952" \
+      -w /workspace \
+      "$dev_image" \
+      ruby bin/dry-run.rb --cache files --enable-beta-ecosystems bicep bicep-poc/issue-15952 |
+      tee "$log_path"
+
+    changes_file="$(mktemp "$root/bicep/tmp/.demo-changes.XXXXXX")"
+    grep -E '^    [+-][^+-]' "$log_path" > "$changes_file" || true
+
+    grep -Fqx "    -module storage 'br/public:avm/res/storage/storage-account:0.18.0' = {" "$log_path" ||
+      fail "dry-run did not remove the expected 0.18.0 module reference"
+    grep -Eq "^    \\+module storage 'br/public:avm/res/storage/storage-account:[0-9]+\\.[0-9]+\\.[0-9]+' = \\{$" \
+      "$log_path" || fail "dry-run did not add a newer exact SemVer module reference"
+    [[ "$(wc -l < "$changes_file" | tr -d ' ')" == "2" ]] ||
+      fail "dry-run changed lines other than the module tag"
+    if grep -q "Microsoft.Storage/storageAccounts@" "$changes_file"; then
+      fail "dry-run attempted to change the ARM resource API version"
+    fi
+    grep -Fq "Dry-run completed successfully." "$log_path" ||
+      fail "registered dry-run did not complete successfully"
+
+    printf '\nVerified: only the public AVM module tag changed.\n'
+    printf 'The ARM resource API version remains 2023-05-01.\n'
+    printf 'Saved output: %s\n' "$log_path"
+    ;;
+  *)
+    fail "unknown mode '$mode'; use --live or --mocked-tests"
+    ;;
+esac

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+helpers_dir="$(cd "$(dirname "$0")" && pwd)"
+install_dir="$helpers_dir/install-dir"
+target_arch="${TARGETARCH:-amd64}"
+
+case "$target_arch" in
+  amd64) runtime_identifier="linux-x64" ;;
+  arm64) runtime_identifier="linux-arm64" ;;
+  *) echo "Unsupported target architecture: $target_arch" >&2; exit 1 ;;
+esac
+
+rm -rf "$install_dir"
+dotnet publish "$helpers_dir/BicepParser/BicepParser.csproj" \
+  --configuration Release \
+  --runtime "$runtime_identifier" \
+  --self-contained true \
+  --output "$install_dir"
+
+mv "$install_dir/BicepParser" "$install_dir/bicep-parser"

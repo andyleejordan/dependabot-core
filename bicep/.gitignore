@@ -1,0 +1,10 @@
+/.bundle/*
+!.bundle/config
+/tmp
+/coverage
+/.rspec_status
+/dependabot-*.gem
+/helpers/BicepParser/bin
+/helpers/BicepParser/obj
+/helpers/install-dir
+/helpers/*.core
