@@ -61,6 +61,7 @@ module Dependabot
       PACKAGE_MANAGER_LOOKUP = T.let(
         {
           "bazel" => "bazel",
+          "bicep" => "bicep",
           "bun" => "bun",
           "bundler" => "bundler",
           "cargo" => "cargo",

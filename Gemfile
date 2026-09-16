@@ -3,6 +3,7 @@
 source "https://rubygems.org"
 
 gem "dependabot-bazel", path: "bazel"
+gem "dependabot-bicep", path: "bicep"
 gem "dependabot-bun", path: "bun"
 gem "dependabot-bundler", path: "bundler"
 gem "dependabot-cargo", path: "cargo"

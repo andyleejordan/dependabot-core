@@ -20,6 +20,7 @@
 #
 # Package managers:
 # - bazel
+# - bicep
 # - bun
 # - bundler
 # - cargo
@@ -60,6 +61,7 @@ unless Etc.getpwuid(Process.uid).name == "dependabot" || ENV["ALLOW_DRY_RUN_STAN
 end
 
 $LOAD_PATH << "./bazel/lib"
+$LOAD_PATH << "./bicep/lib"
 $LOAD_PATH << "./bun/lib"
 $LOAD_PATH << "./bundler/lib"
 $LOAD_PATH << "./cargo/lib"
@@ -120,6 +122,7 @@ require "dependabot/config/file_fetcher"
 require "dependabot/simple_instrumentor"
 
 require "dependabot/bazel"
+require "dependabot/bicep"
 require "dependabot/bun"
 require "dependabot/bundler"
 require "dependabot/cargo"
@@ -371,6 +374,7 @@ end
 # Validate package manager
 valid_package_managers = %w(
   bazel
+  bicep
   bun
   bundler
   cargo

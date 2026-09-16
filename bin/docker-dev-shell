@@ -137,6 +137,12 @@ docker run --rm -ti \
   -v "$(pwd)/bazel/lib:$CODE_DIR/bazel/lib" \
   -v "$(pwd)/bazel/script:$CODE_DIR/bazel/script" \
   -v "$(pwd)/bazel/spec:$CODE_DIR/bazel/spec" \
+  -v "$(pwd)/bicep/.rubocop.yml:$CODE_DIR/bicep/.rubocop.yml" \
+  -v "$(pwd)/bicep/dependabot-bicep.gemspec:$CODE_DIR/bicep/dependabot-bicep.gemspec" \
+  -v "$(pwd)/bicep/helpers:$CODE_DIR/bicep/helpers" \
+  -v "$(pwd)/bicep/lib:$CODE_DIR/bicep/lib" \
+  -v "$(pwd)/bicep/script:$CODE_DIR/bicep/script" \
+  -v "$(pwd)/bicep/spec:$CODE_DIR/bicep/spec" \
   -v "$(pwd)/bun/.rubocop.yml:$CODE_DIR/bun/.rubocop.yml" \
   -v "$(pwd)/bun/dependabot-bun.gemspec:$CODE_DIR/bun/dependabot-bun.gemspec" \
   -v "$(pwd)/bun/helpers:$CODE_DIR/bun/helpers" \

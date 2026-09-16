@@ -17,6 +17,7 @@ variable "UPDATER_IMAGE_PREFIX" {
 variable "ECOSYSTEMS" {
   default = [
     { name = "bazel", image = "bazel", dockerfile = "bazel/Dockerfile" },
+    { name = "bicep", image = "bicep", dockerfile = "bicep/Dockerfile" },
     { name = "bun", image = "bun", dockerfile = "bun/Dockerfile" },
     { name = "bundler", image = "bundler", dockerfile = "bundler/Dockerfile" },
     { name = "cargo", image = "cargo", dockerfile = "cargo/Dockerfile" },

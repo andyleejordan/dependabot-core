@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require "dependabot/bazel"
+require "dependabot/bicep"
 require "dependabot/bun"
 require "dependabot/bundler"
 require "dependabot/cargo"

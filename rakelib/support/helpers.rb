@@ -21,6 +21,7 @@ class RakeHelpers
   GEMSPECS = %w(
     common/dependabot-common.gemspec
     bazel/dependabot-bazel.gemspec
+    bicep/dependabot-bicep.gemspec
     bun/dependabot-bun.gemspec
     bundler/dependabot-bundler.gemspec
     cargo/dependabot-cargo.gemspec

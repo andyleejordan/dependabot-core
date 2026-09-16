@@ -5,6 +5,12 @@ PATH
       dependabot-common (= 0.396.0)
 
 PATH
+  remote: ../bicep
+  specs:
+    dependabot-bicep (0.396.0)
+      dependabot-common (= 0.396.0)
+
+PATH
   remote: ../bun
   specs:
     dependabot-bun (0.396.0)
@@ -592,6 +598,7 @@ PLATFORMS
 DEPENDENCIES
   debug (~> 1.9)
   dependabot-bazel!
+  dependabot-bicep!
   dependabot-bun!
   dependabot-bundler!
   dependabot-cargo!
@@ -683,6 +690,7 @@ CHECKSUMS
   date (3.5.1) sha256=750d06384d7b9c15d562c76291407d89e368dda4d4fff957eb94962d325a0dc0
   debug (1.11.1) sha256=2e0b0ac6119f2207a6f8ac7d4a73ca8eb4e440f64da0a3136c30343146e952b6
   dependabot-bazel (0.396.0)
+  dependabot-bicep (0.396.0)
   dependabot-bun (0.396.0)
   dependabot-bundler (0.396.0)
   dependabot-cargo (0.396.0)

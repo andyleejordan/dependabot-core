@@ -20,6 +20,7 @@ jobs:
       matrix:
         suite:
           - { path: bazel, name: bazel, ecosystem: bazel }
+          - { path: bicep, name: bicep, ecosystem: bicep }
           - { path: bin, name: dry_run, ecosystem: common }
           - { path: bun, name: bun, ecosystem: bun }
           - { path: bundler, name: bundler, ecosystem: bundler }

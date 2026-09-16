@@ -27,6 +27,7 @@ Sentry.init do |config|
     dependabot-updater/config|
     dependabot-updater/lib|
     bazel|
+    bicep|
     common|
     bundler|
     cargo|
