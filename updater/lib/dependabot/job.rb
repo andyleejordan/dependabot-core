@@ -449,6 +449,14 @@ module Dependabot
       self.class.standardise_keys(@experiments)
     end
 
+    sig { returns(T::Hash[Symbol, T.anything]) }
+    def parser_options
+      opts = T.let(experiments.dup, T::Hash[Symbol, T.anything])
+      paths = exclude_paths
+      opts[:exclude_paths] = paths if paths && !paths.empty?
+      opts
+    end
+
     sig { returns(T::Hash[Symbol, Object]) }
     def commit_message_options
       return {} unless @commit_message_options

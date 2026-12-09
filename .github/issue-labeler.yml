@@ -79,6 +79,9 @@
 "L: bazel":
     - '(bazel)'
 
+"L: bicep":
+    - '(bicep)'
+
 "L: julia":
     - '(julia)'
 

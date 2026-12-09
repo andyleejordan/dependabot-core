@@ -243,16 +243,18 @@ module Dependabot
 
     sig { params(dependencies: T::Array[Dependabot::Dependency]).returns(Dependabot::FileUpdaters::Base) }
     def file_updater_for(dependencies)
+      updater_options = job.parser_options.merge(
+        security_updates_only: job.security_updates_only?,
+        source_hostname: job.source.hostname,
+        update_cooldown: job.security_updates_only? ? nil : job.cooldown
+      )
+
       Dependabot::FileUpdaters.for_package_manager(job.package_manager).new(
         dependencies: dependencies,
         dependency_files: dependency_files,
         repo_contents_path: job.repo_contents_path,
         credentials: job.credentials,
-        options: job.experiments.merge(
-          security_updates_only: job.security_updates_only?,
-          source_hostname: job.source.hostname,
-          update_cooldown: job.security_updates_only? ? nil : job.cooldown
-        )
+        options: updater_options
       )
     end
 
@@ -350,7 +352,7 @@ module Dependabot
         source: job.source,
         credentials: job.credentials,
         reject_external_code: job.reject_external_code?,
-        options: job.experiments
+        options: job.parser_options
       ).parse
     end
   end
