@@ -23,6 +23,7 @@ RSpec.describe Dependabot::DependencyChangeBuilder do
         }
       ],
       experiments: {},
+      parser_options: {},
       security_updates_only?: false,
       cooldown: nil,
       blocked_versions: [],

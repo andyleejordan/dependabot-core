@@ -56,7 +56,8 @@ RSpec.describe Dependabot::DependencySnapshot do
       allowed_update?: true,
       dependency_group_to_refresh: nil,
       dependencies: nil,
-      experiments: { large_hadron_collider: true }
+      experiments: { large_hadron_collider: true },
+      parser_options: { large_hadron_collider: true }
     )
   end
 

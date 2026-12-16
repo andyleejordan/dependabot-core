@@ -437,7 +437,7 @@ module Dependabot
           source: job.source,
           credentials: job.credentials,
           reject_external_code: job.reject_external_code?,
-          options: job.experiments
+          options: job.parser_options
         )
       end
 

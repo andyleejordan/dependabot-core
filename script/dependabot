@@ -12,6 +12,7 @@ dependabot \
   -v "$(pwd)"/updater/lib:/home/dependabot/dependabot-updater/lib \
   -v "$(pwd)"/bin:/home/dependabot/bin \
   -v "$(pwd)"/bazel:/home/dependabot/bazel \
+  -v "$(pwd)"/bicep:/home/dependabot/bicep \
   -v "$(pwd)"/bun:/home/dependabot/bun \
   -v "$(pwd)"/bundler:/home/dependabot/bundler \
   -v "$(pwd)"/cargo:/home/dependabot/cargo \

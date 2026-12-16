@@ -336,13 +336,14 @@ module Dependabot
     def dependency_file_parser
       assert_current_directory_set!
       job.source.directory = @current_directory
+
       parser = Dependabot::FileParsers.for_package_manager(job.package_manager).new(
         dependency_files: dependency_files,
         repo_contents_path: job.repo_contents_path,
         source: job.source,
         credentials: job.credentials,
         reject_external_code: job.reject_external_code?,
-        options: job.experiments
+        options: job.parser_options
       )
       # Add 'ecosystem' to the dependency_snapshot to use it in operations
       ecosystem = parser.ecosystem
