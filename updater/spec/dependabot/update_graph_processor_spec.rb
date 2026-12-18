@@ -63,7 +63,8 @@ RSpec.describe Dependabot::UpdateGraphProcessor do
       credentials: credentials,
       source: source,
       reject_external_code?: false,
-      experiments: { large_hadron_collider: true }
+      experiments: { large_hadron_collider: true },
+      parser_options: { large_hadron_collider: true }
     )
   end
 

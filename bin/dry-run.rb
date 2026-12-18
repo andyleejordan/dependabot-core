@@ -20,6 +20,8 @@
 #
 # Package managers:
 # - bazel
+# - bicep_artifacts
+# - bicep_cli
 # - bun
 # - bundler
 # - cargo
@@ -61,6 +63,7 @@ end
 
 $LOAD_PATH << "./apm/lib"
 $LOAD_PATH << "./bazel/lib"
+$LOAD_PATH << "./bicep/lib"
 $LOAD_PATH << "./bun/lib"
 $LOAD_PATH << "./bundler/lib"
 $LOAD_PATH << "./cargo/lib"
@@ -122,6 +125,7 @@ require "dependabot/simple_instrumentor"
 
 require "dependabot/apm"
 require "dependabot/bazel"
+require "dependabot/bicep"
 require "dependabot/bun"
 require "dependabot/bundler"
 require "dependabot/cargo"
@@ -374,6 +378,8 @@ end
 valid_package_managers = %w(
   apm
   bazel
+  bicep_artifacts
+  bicep_cli
   bun
   bundler
   cargo
@@ -686,12 +692,14 @@ begin
 
   # Parse the dependency files
   puts "=> parsing dependency files"
+  dry_run_exclude_paths = $update_config&.exclude_paths || []
   parser = Dependabot::FileParsers.for_package_manager($package_manager).new(
     dependency_files: $files,
     repo_contents_path: $repo_contents_path,
     source: $source,
     credentials: $options[:credentials],
-    reject_external_code: $options[:reject_external_code]
+    reject_external_code: $options[:reject_external_code],
+    options: $options[:updater_options].merge(exclude_paths: dry_run_exclude_paths)
   )
 
   dependencies = parse_dependencies(parser)
@@ -796,7 +804,10 @@ begin
       dependency_files: $files,
       repo_contents_path: $repo_contents_path,
       credentials: $options[:credentials],
-      options: $options[:updater_options].merge(source_hostname: $source.hostname)
+      options: $options[:updater_options].merge(
+        source_hostname: $source.hostname,
+        exclude_paths: $update_config&.exclude_paths || []
+      )
     )
   end
 
