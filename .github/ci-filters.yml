@@ -19,6 +19,9 @@ apm:
 bazel:
   - *shared
   - 'bazel/**'
+bicep:
+  - *shared
+  - 'bicep/**'
 bun:
   - *shared
   - 'bun/**'

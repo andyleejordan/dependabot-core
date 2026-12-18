@@ -28,6 +28,7 @@ Sentry.init do |config|
     dependabot-updater/lib|
     apm|
     bazel|
+    bicep|
     common|
     bundler|
     cargo|
@@ -73,6 +74,7 @@ Dependabot::Sorbet::Runtime.silently_report_errors!
 # Ecosystems
 require "dependabot/apm"
 require "dependabot/bazel"
+require "dependabot/bicep"
 require "dependabot/bun"
 require "dependabot/bundler"
 require "dependabot/cargo"

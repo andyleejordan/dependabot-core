@@ -22,6 +22,7 @@ class RakeHelpers
     common/dependabot-common.gemspec
     apm/dependabot-apm.gemspec
     bazel/dependabot-bazel.gemspec
+    bicep/dependabot-bicep.gemspec
     bun/dependabot-bun.gemspec
     bundler/dependabot-bundler.gemspec
     cargo/dependabot-cargo.gemspec
