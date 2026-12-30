@@ -73,6 +73,8 @@ module Dependabot
 
         patterns.reject(&:empty?).flat_map do |pattern|
           roots = pattern.start_with?("/") ? ["/"] : directories
+          # Bicep's * matches one path segment, but a Dependabot filename glob matches at any depth.
+          pattern = "**/#{pattern}" if pattern.include?("*") && !pattern.include?("/")
           roots.flat_map do |root|
             path = FileFiltering.normalize_path(File.join(root, pattern))
             next ["#{path}/**"] if pattern.end_with?("/")

@@ -147,7 +147,7 @@ RSpec.describe Dependabot::Bicep::FileUpdater do
 
     it "prefers job exclude_paths over dependency metadata exclude_patterns" do
       allow(cli_runner).to receive(:run_update) do |**kwargs|
-        expect(kwargs[:exclude_patterns]).to eq(["infra/app/generated/**"])
+        expect(kwargs[:exclude_patterns]).to eq(%w(infra/app/generated/** infra/app/**/*.generated.bicep))
         File.write(
           File.join(kwargs[:working_directory], "infra/app/main.bicep"),
           "module sa 'br/public:avm/res/storage/storage-account:0.10.0' = {}\n"
@@ -164,7 +164,7 @@ RSpec.describe Dependabot::Bicep::FileUpdater do
         dependencies: [dependency],
         dependency_files: dependency_files,
         credentials: [],
-        options: { exclude_paths: ["generated/**"] }
+        options: { exclude_paths: ["generated/**", "*.generated.bicep"] }
       )
 
       updated = updater.updated_dependency_files

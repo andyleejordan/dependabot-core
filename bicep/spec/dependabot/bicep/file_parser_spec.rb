@@ -41,7 +41,7 @@ RSpec.describe Dependabot::Bicep::FileParser do
     )
   end
   sig { returns(T::Hash[Symbol, T::Array[String]]) }
-  let(:options) { { exclude_paths: ["vendor/", "/shared/private/**", "legacy"] } }
+  let(:options) { { exclude_paths: ["vendor/", "/shared/private/**", "legacy", "*.generated.bicep"] } }
   # rubocop:enable RSpec/ScatteredLet
 
   before do
@@ -103,7 +103,7 @@ RSpec.describe Dependabot::Bicep::FileParser do
         expect(kwargs[:entrypoints]).to eq(["infra/app/main.bicep"])
         expect(kwargs[:kind]).to eq("artifact")
         expect(kwargs[:exclude_patterns]).to eq(
-          ["infra/app/vendor/**", "shared/private/**", "infra/app/legacy", "infra/app/legacy/**"]
+          %w(infra/app/vendor/** shared/private/** infra/app/legacy infra/app/legacy/** infra/app/**/*.generated.bicep)
         )
 
         outdated_result
