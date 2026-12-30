@@ -4,6 +4,7 @@
 require "sorbet-runtime"
 require "dependabot/update_checkers"
 require "dependabot/update_checkers/base"
+require "dependabot/bicep/requirement"
 
 module Dependabot
   module Bicep
