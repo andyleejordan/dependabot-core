@@ -291,7 +291,8 @@ RSpec.describe Dependabot::DependencySnapshot do
           allowed_update?: true,
           dependency_group_to_refresh: "monorepo-deps/dummy-pkg-a",
           dependencies: nil,
-          experiments: { large_hadron_collider: true }
+          experiments: { large_hadron_collider: true },
+          parser_options: { large_hadron_collider: true }
         )
       end
 
@@ -326,7 +327,8 @@ RSpec.describe Dependabot::DependencySnapshot do
           dependencies: ["dummy-pkg-a"],
           allowed_update?: false,
           dependency_group_to_refresh: nil,
-          experiments: { large_hadron_collider: true }
+          experiments: { large_hadron_collider: true },
+          parser_options: { large_hadron_collider: true }
         )
       end
 
@@ -379,6 +381,7 @@ RSpec.describe Dependabot::DependencySnapshot do
         dependency_group_to_refresh: nil,
         dependencies: nil,
         experiments: { large_hadron_collider: true },
+        parser_options: { large_hadron_collider: true },
         existing_group_pull_requests: existing_group_pull_requests.map do |pr|
           Dependabot::Job::ExistingGroupPullRequest.from_hash(pr)
         end
