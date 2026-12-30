@@ -1,4 +1,4 @@
-# typed: true
+# typed: strict
 # frozen_string_literal: true
 
 require "spec_helper"
@@ -6,6 +6,10 @@ require "dependabot/bicep/update_checker"
 require_common_spec "update_checkers/shared_examples_for_update_checkers"
 
 RSpec.describe Dependabot::Bicep::UpdateChecker do
+  extend T::Sig
+
+  # rubocop:disable RSpec/ScatteredLet -- Keep each signature with its let.
+  sig { returns(T::Array[Dependabot::DependencyFile]) }
   let(:dependency_files) do
     [
       Dependabot::DependencyFile.new(
@@ -15,6 +19,7 @@ RSpec.describe Dependabot::Bicep::UpdateChecker do
       )
     ]
   end
+  sig { returns(T::Array[T::Hash[String, String]]) }
   let(:available_versions) do
     [
       { "version" => "0.9.1", "published_at" => "2026-01-10T00:00:00Z" },
@@ -23,9 +28,13 @@ RSpec.describe Dependabot::Bicep::UpdateChecker do
       { "version" => "1.0.0", "published_at" => "2026-03-01T00:00:00Z" }
     ]
   end
+  sig { returns(String) }
   let(:package_manager) { "bicep_artifacts" }
-  let(:dependency_name) { "mcr.microsoft.com/bicep/avm/res/storage/storage-account" }
+  sig { returns(String) }
+  let(:dependency_name) { "br:mcr.microsoft.com/bicep/avm/res/storage/storage-account" }
+  sig { returns(String) }
   let(:dependency_version) { "0.9.1" }
+  sig { returns(Dependabot::Dependency) }
   let(:dependency) do
     Dependabot::Dependency.new(
       name: dependency_name,
@@ -35,9 +44,13 @@ RSpec.describe Dependabot::Bicep::UpdateChecker do
       metadata: { available_versions: available_versions }
     )
   end
+  sig { returns(T::Array[String]) }
   let(:ignored_versions) { [] }
+  sig { returns(T::Array[Dependabot::SecurityAdvisory]) }
   let(:security_advisories) { [] }
+  sig { returns(T.nilable(Dependabot::Package::ReleaseCooldownOptions)) }
   let(:update_cooldown) { nil }
+  sig { returns(Dependabot::UpdateCheckers::Base) }
   let(:checker) do
     described_class.new(
       dependency: dependency,
@@ -48,6 +61,8 @@ RSpec.describe Dependabot::Bicep::UpdateChecker do
       update_cooldown: update_cooldown
     )
   end
+
+  # rubocop:enable RSpec/ScatteredLet
 
   it_behaves_like "an update checker"
 
@@ -73,10 +88,15 @@ RSpec.describe Dependabot::Bicep::UpdateChecker do
       expect(checker_with_cooldown.latest_version).to eq(Dependabot::Bicep::Version.new("0.10.0"))
     end
 
-    context "with bicep_cli" do
-      let(:package_manager) { "bicep_cli" }
+    context "with bicep_compiler" do
+      # rubocop:disable RSpec/ScatteredLet -- Keep each signature with its let.
+      sig { returns(String) }
+      let(:package_manager) { "bicep_compiler" }
+      sig { returns(String) }
       let(:dependency_name) { "bicep" }
+      sig { returns(String) }
       let(:dependency_version) { "0.11.0-alpha.1" }
+      sig { returns(T::Array[T::Hash[String, String]]) }
       let(:available_versions) do
         [
           { "version" => "0.10.0", "published_at" => "2026-02-01T00:00:00Z" },
@@ -85,6 +105,8 @@ RSpec.describe Dependabot::Bicep::UpdateChecker do
         ]
       end
 
+      # rubocop:enable RSpec/ScatteredLet
+
       it "always excludes prerelease versions because bicep.version pins reject prereleases" do
         expect(checker.latest_version).to eq(Dependabot::Bicep::Version.new("0.10.0"))
       end
@@ -92,6 +114,7 @@ RSpec.describe Dependabot::Bicep::UpdateChecker do
   end
 
   describe "#lowest_security_fix_version" do
+    sig { returns(T::Array[Dependabot::SecurityAdvisory]) }
     let(:security_advisories) do
       [
         Dependabot::SecurityAdvisory.new(
@@ -121,6 +144,7 @@ RSpec.describe Dependabot::Bicep::UpdateChecker do
   end
 
   describe "#updated_requirements" do
+    sig { returns(Dependabot::Dependency) }
     let(:dependency) do
       Dependabot::Dependency.new(
         name: dependency_name,

@@ -19,7 +19,7 @@ module Dependabot
 
       sig { override.returns(T.nilable(Dependabot::Source)) }
       def look_up_source
-        return Dependabot::Source.from_url(BICEP_GITHUB_URL) if dependency.package_manager == ECOSYSTEM_CLI
+        return Dependabot::Source.from_url(BICEP_GITHUB_URL) if dependency.package_manager == ECOSYSTEM_COMPILER
 
         artifact_name = dependency.name.delete_prefix("br:")
         return Dependabot::Source.from_url(BICEP_REGISTRY_MODULES_GITHUB_URL) if
@@ -32,4 +32,4 @@ module Dependabot
 end
 
 Dependabot::MetadataFinders.register("bicep_artifacts", Dependabot::Bicep::MetadataFinder)
-Dependabot::MetadataFinders.register("bicep_cli", Dependabot::Bicep::MetadataFinder)
+Dependabot::MetadataFinders.register("bicep_compiler", Dependabot::Bicep::MetadataFinder)

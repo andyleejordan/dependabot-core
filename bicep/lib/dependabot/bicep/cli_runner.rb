@@ -96,7 +96,7 @@ module Dependabot
           entrypoints: T::Array[String],
           kind: String,
           target: String,
-          from_version: T.nilable(String),
+          from_version: String,
           exclude_patterns: T::Array[String]
         ).returns(UpdateResult)
       end
@@ -105,17 +105,17 @@ module Dependabot
         entrypoints:,
         kind:,
         target:,
-        from_version: nil,
+        from_version:,
         exclude_patterns: []
       )
         raise Dependabot::DependabotError, "Invalid Bicep dependency target: #{target}" if target.start_with?("-")
 
-        if from_version&.start_with?("-")
+        if from_version.empty? || from_version.start_with?("-")
           raise Dependabot::DependabotError, "Invalid Bicep --from version: #{from_version}"
         end
 
         args = ["dependency", "update", *entrypoint_args(entrypoints), "--kind", kind, "--target", target]
-        args.push("--from", from_version) if from_version && !from_version.empty?
+        args.push("--from", from_version)
         args.concat(exclude_args(exclude_patterns))
         args.push("--format", "json")
 
@@ -130,13 +130,11 @@ module Dependabot
 
       sig { params(entrypoints: T::Array[String]).returns(T::Array[String]) }
       def entrypoint_args(entrypoints)
-        non_empty = entrypoints.reject(&:empty?)
-        if non_empty.length == 1
-          single = T.must(non_empty.first)
-          return [single.start_with?("-") ? "./#{single}" : single]
+        entrypoints.map { |path| File.dirname(path) }.uniq.flat_map do |dir|
+          prefix = dir == "." ? "" : "#{dir}/"
+          prefix = "./#{prefix}" if prefix.start_with?("-")
+          ["--pattern", "#{prefix}*.bicep", "--pattern", "#{prefix}*.bicepparam"]
         end
-
-        non_empty.flat_map { |entrypoint| ["--pattern", entrypoint] }
       end
 
       sig { params(exclude_patterns: T::Array[String]).returns(T::Array[String]) }
@@ -189,7 +187,7 @@ module Dependabot
         end
 
         schema_version = parsed["schemaVersion"]
-        unless schema_version == SUPPORTED_SCHEMA_VERSION
+        unless SUPPORTED_SCHEMA_VERSION.eql?(schema_version)
           raise Dependabot::DependabotError,
                 "Unsupported Bicep CLI dependency schemaVersion: #{schema_version.inspect} " \
                 "(expected #{SUPPORTED_SCHEMA_VERSION})"
@@ -234,16 +232,15 @@ module Dependabot
         case error.code
         when "registry-auth-failed"
           raise Dependabot::PrivateSourceAuthenticationFailure, extract_source(error)
-        when "registry-lookup-failed", "cli-release-lookup-failed"
-          source = extract_source(error)
-          raise Dependabot::PrivateSourceTimedOut, source if error.message.match?(/timed?\s*out/i)
-
-          raise Dependabot::PrivateSourceBadResponse.new(source, formatted)
+        when "compiler-release-lookup-failed"
+          raise Dependabot::PrivateSourceBadResponse.new("downloads.bicep.azure.com", formatted)
+        when "registry-lookup-failed"
+          raise Dependabot::PrivateSourceBadResponse.new(extract_source(error), formatted)
         when "bicep-version-invalid", "config-read-failed", "invalid-input"
           file_path = error.location&.file || "bicepconfig.json"
           raise Dependabot::DependencyFileNotParseable.new(file_path, formatted)
         when "ambiguous-dependency", "target-version-not-found", "non-comparable-tag",
-             "non-exact-cli-pin", "no-matching-occurrences"
+             "non-exact-compiler-pin", "no-matching-occurrences", "file-read-failed", "file-write-failed"
           raise Dependabot::DependencyFileNotResolvable, formatted
         else
           raise Dependabot::DependabotError, formatted

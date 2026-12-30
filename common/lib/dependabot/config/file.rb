@@ -63,7 +63,7 @@ module Dependabot
           "apm" => "apm",
           "bazel" => "bazel",
           "bicep-artifacts" => "bicep_artifacts",
-          "bicep-cli" => "bicep_cli",
+          "bicep-compiler" => "bicep_compiler",
           "bun" => "bun",
           "bundler" => "bundler",
           "cargo" => "cargo",

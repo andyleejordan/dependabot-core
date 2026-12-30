@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "dependencies": [
+    {
+      "kind": "compiler",
+      "name": "bicep",
+      "versions": [
+        { "version": "0.41.2", "target": "0.41.2" },
+        { "version": "0.50.24", "target": "0.50.24", "publishedAt": "2026-12-15T20:17:23Z" }
+      ],
+      "occurrences": [
+        {
+          "location": { "file": "build/bicepconfig.json", "line": 1, "column": 21 },
+          "reference": "0.41.2",
+          "version": "0.41.2",
+          "status": "checked"
+        },
+        {
+          "location": { "file": "legacy/bicepconfig.json", "line": 1, "column": 23 },
+          "reference": ">=0.41.2",
+          "status": "unsupported",
+          "reason": "version-range"
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

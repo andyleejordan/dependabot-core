@@ -130,4 +130,4 @@ module Dependabot
 end
 
 Dependabot::Utils.register_version_class("bicep_artifacts", Dependabot::Bicep::Version)
-Dependabot::Utils.register_version_class("bicep_cli", Dependabot::Bicep::Version)
+Dependabot::Utils.register_version_class("bicep_compiler", Dependabot::Bicep::Version)

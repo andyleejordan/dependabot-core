@@ -1,4 +1,4 @@
-# typed: false
+# typed: strict
 # frozen_string_literal: true
 
 require "spec_helper"
@@ -7,8 +7,14 @@ require "dependabot/bicep/file_parser"
 require_common_spec "file_parsers/shared_examples_for_file_parsers"
 
 RSpec.describe Dependabot::Bicep::FileParser do
+  extend T::Sig
+
+  # rubocop:disable RSpec/ScatteredLet -- Keep each signature with its let.
+  sig { returns(Dependabot::Source) }
   let(:source) { Dependabot::Source.new(provider: "github", repo: "owner/repo", directory: directory) }
+  sig { returns(String) }
   let(:directory) { "/infra/app" }
+  sig { returns(T::Array[Dependabot::DependencyFile]) }
   let(:dependency_files) do
     [
       Dependabot::DependencyFile.new(
@@ -24,7 +30,9 @@ RSpec.describe Dependabot::Bicep::FileParser do
       )
     ]
   end
+  sig { returns(Object) }
   let(:cli_runner) { instance_double(Dependabot::Bicep::CliRunner) }
+  sig { returns(Dependabot::FileParsers::Base) }
   let(:parser) do
     described_class.new(
       dependency_files: dependency_files,
@@ -32,13 +40,20 @@ RSpec.describe Dependabot::Bicep::FileParser do
       options: options
     )
   end
-  let(:options) { { exclude_paths: ["infra/app/vendor/**"] } }
+  sig { returns(T::Hash[Symbol, T::Array[String]]) }
+  let(:options) { { exclude_paths: ["vendor/", "/shared/private/**", "legacy"] } }
+  # rubocop:enable RSpec/ScatteredLet
 
   before do
     allow(Dependabot::Bicep::CliRunner).to receive(:new).and_return(cli_runner)
   end
 
   it "overlays in-memory dependency_files into an isolated workspace and maps occurrence paths" do
+    dependency_files << Dependabot::DependencyFile.new(
+      name: "../shared/storage.bicep",
+      directory: directory,
+      content: "// earlier grouped edit\n"
+    )
     Dir.mktmpdir do |repo_dir|
       FileUtils.mkdir_p(File.join(repo_dir, "infra/app"))
       File.write(File.join(repo_dir, "infra/app/main.bicep"), "// stale on-disk content\n")
@@ -48,9 +63,9 @@ RSpec.describe Dependabot::Bicep::FileParser do
         exit_status: 0,
         dependencies: [
           Dependabot::Bicep::CliRunner::DiscoveredDependency.new(
-            kind: "artifacts",
+            kind: "artifact",
             type: "module",
-            name: "mcr.microsoft.com/bicep/avm/res/storage/storage-account",
+            name: "br:mcr.microsoft.com/bicep/avm/res/storage/storage-account",
             occurrences: [
               Dependabot::Bicep::CliRunner::DiscoveredOccurrence.new(
                 file: "infra/shared/storage.bicep",
@@ -82,10 +97,14 @@ RSpec.describe Dependabot::Bicep::FileParser do
       allow(cli_runner).to receive(:run_outdated) do |**kwargs|
         expect(kwargs[:working_directory]).not_to eq(repo_dir)
         expect(File.read(File.join(kwargs[:working_directory], "infra/app/main.bicep")))
-          .to eq(dependency_files.first.content)
+          .to eq(dependency_files.fetch(0).content)
+        expect(File.read(File.join(kwargs[:working_directory], "infra/shared/storage.bicep")))
+          .to eq("// earlier grouped edit\n")
         expect(kwargs[:entrypoints]).to eq(["infra/app/main.bicep"])
-        expect(kwargs[:kind]).to eq("artifacts")
-        expect(kwargs[:exclude_patterns]).to eq(["infra/app/vendor/**"])
+        expect(kwargs[:kind]).to eq("artifact")
+        expect(kwargs[:exclude_patterns]).to eq(
+          ["infra/app/vendor/**", "shared/private/**", "infra/app/legacy", "infra/app/legacy/**"]
+        )
 
         outdated_result
       end
@@ -99,15 +118,20 @@ RSpec.describe Dependabot::Bicep::FileParser do
 
       deps = parser_with_repo.parse
       expect(deps.length).to eq(1)
-      dep = deps.first
-      expect(dep.name).to eq("mcr.microsoft.com/bicep/avm/res/storage/storage-account")
+      dep = deps.fetch(0)
+      expect(dep.name).to eq("br:mcr.microsoft.com/bicep/avm/res/storage/storage-account")
       expect(dep.version).to eq("0.9.1")
       expect(dep.package_manager).to eq("bicep_artifacts")
-      expect(dep.requirements.first[:file]).to eq("../shared/storage.bicep")
-      expect(dep.requirements.first[:requirement]).to eq("0.9.1")
-      expect(dep.metadata[:available_versions].map { |v| v["version"] }).to eq(%w(0.9.1 0.10.0))
-      expect(dep.metadata[:available_versions].last["target"])
-        .to eq("br:mcr.microsoft.com/bicep/avm/res/storage/storage-account:0.10.0")
+      expect(dep.requirements.fetch(0).file).to eq("../shared/storage.bicep")
+      expect(dep.requirements.fetch(0).requirement).to eq("0.9.1")
+      expect(dep.metadata[:available_versions]).to contain_exactly(
+        hash_including("version" => "0.9.1"),
+        hash_including(
+          "version" => "0.10.0",
+          "target" => "br:mcr.microsoft.com/bicep/avm/res/storage/storage-account:0.10.0",
+          "published_at" => "2026-02-01T00:00:00Z"
+        )
+      )
       expect(dep.metadata[:entrypoints]).to eq(["infra/app/main.bicep"])
     end
   end
@@ -118,9 +142,9 @@ RSpec.describe Dependabot::Bicep::FileParser do
       exit_status: 0,
       dependencies: [
         Dependabot::Bicep::CliRunner::DiscoveredDependency.new(
-          kind: "artifacts",
+          kind: "artifact",
           type: "module",
-          name: "mcr.microsoft.com/bicep/avm/res/storage/storage-account",
+          name: "br:mcr.microsoft.com/bicep/avm/res/storage/storage-account",
           occurrences: [
             Dependabot::Bicep::CliRunner::DiscoveredOccurrence.new(
               file: "main.bicep",

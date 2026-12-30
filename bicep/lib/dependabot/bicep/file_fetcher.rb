@@ -54,4 +54,4 @@ module Dependabot
 end
 
 Dependabot::FileFetchers.register("bicep_artifacts", Dependabot::Bicep::FileFetcher)
-Dependabot::FileFetchers.register("bicep_cli", Dependabot::Bicep::FileFetcher)
+Dependabot::FileFetchers.register("bicep_compiler", Dependabot::Bicep::FileFetcher)

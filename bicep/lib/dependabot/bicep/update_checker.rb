@@ -39,9 +39,14 @@ module Dependabot
 
       sig { override.returns(T::Array[Dependabot::DependencyRequirement]) }
       def updated_requirements
-        target = preferred_resolvable_version&.to_s
+        target = preferred_resolvable_version
+        return dependency.requirements unless target
+
         updated_reqs = dependency.requirements.map do |requirement|
-          requirement.merge(requirement: target)
+          current = requirement.requirement_string
+          next requirement unless current && Version.new(current) < target
+
+          requirement.merge(requirement: target.to_s)
         end
         wrap_requirements(updated_reqs)
       end
@@ -78,4 +83,4 @@ module Dependabot
 end
 
 Dependabot::UpdateCheckers.register("bicep_artifacts", Dependabot::Bicep::UpdateChecker)
-Dependabot::UpdateCheckers.register("bicep_cli", Dependabot::Bicep::UpdateChecker)
+Dependabot::UpdateCheckers.register("bicep_compiler", Dependabot::Bicep::UpdateChecker)

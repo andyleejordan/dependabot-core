@@ -18,7 +18,7 @@ module Dependabot
 
       class GroupedDependency < T::Struct
         const :name, String
-        const :version, String
+        prop :version, Version
         const :type, T.nilable(String)
         const :requirements, T::Array[T::Hash[Symbol, T.anything]]
         const :versions, T::Array[T::Hash[String, T.nilable(String)]]
@@ -26,7 +26,7 @@ module Dependabot
 
       sig { override.returns(T::Array[Dependabot::Dependency]) }
       def parse
-        entrypoints = entrypoint_repo_paths
+        entrypoints = Workspace.entrypoint_paths(dependency_files)
         return [] if entrypoints.empty?
 
         result = Workspace.with_isolated_workspace(
@@ -64,12 +64,12 @@ module Dependabot
 
       sig { returns(String) }
       def dependency_kind
-        "artifacts"
+        "artifact"
       end
 
       sig { override.void }
       def check_required_files
-        return if entrypoint_files.any?
+        return if Workspace.entrypoint_paths(dependency_files).any?
 
         raise "Could not find any Bicep entrypoints (.bicep or .bicepparam) to parse."
       end
@@ -79,18 +79,6 @@ module Dependabot
         @cli_runner ||= T.let(CliRunner.new, T.nilable(CliRunner))
       end
 
-      sig { returns(T::Array[Dependabot::DependencyFile]) }
-      def entrypoint_files
-        dependency_files.select do |file|
-          !file.support_file? && FileFetcher.bicep_entrypoint?(file.name)
-        end
-      end
-
-      sig { returns(T::Array[String]) }
-      def entrypoint_repo_paths
-        entrypoint_files.map { |file| file.path.delete_prefix("/") }.uniq.sort
-      end
-
       sig { returns(String) }
       def directory
         dependency_files.first&.directory || "/"
@@ -98,7 +86,10 @@ module Dependabot
 
       sig { returns(T::Array[String]) }
       def exclude_patterns
-        Workspace.normalize_exclude_patterns(options[:exclude_paths], directory)
+        @exclude_patterns ||= T.let(
+          Workspace.normalize_exclude_patterns(options[:exclude_paths], dependency_files.map(&:directory).uniq),
+          T.nilable(T::Array[String])
+        )
       end
 
       sig do
@@ -109,10 +100,10 @@ module Dependabot
       end
       def build_dependencies(result, entrypoints)
         seen_occurrences = T.let(Set.new, T::Set[[String, String, Integer, Integer]])
-        grouped = T.let({}, T::Hash[[String, String], GroupedDependency])
+        grouped = T.let({}, T::Hash[String, GroupedDependency])
 
         result.dependencies.each do |dep|
-          next unless dep.kind == dependency_kind
+          raise Dependabot::DependabotError, "Unexpected Bicep kind: #{dep.kind}" unless dep.kind == dependency_kind
 
           dep.occurrences.each do |occ|
             collect_occurrence(dep, occ, seen_occurrences, grouped)
@@ -127,11 +118,18 @@ module Dependabot
           dep: CliRunner::DiscoveredDependency,
           occ: CliRunner::DiscoveredOccurrence,
           seen_occurrences: T::Set[[String, String, Integer, Integer]],
-          grouped: T::Hash[[String, String], GroupedDependency]
+          grouped: T::Hash[String, GroupedDependency]
         ).void
       end
       def collect_occurrence(dep, occ, seen_occurrences, grouped)
-        return unless occ.status == "checked"
+        Workspace.validate_repo_path!(occ.file)
+        if occ.status == "unsupported"
+          Dependabot.logger.info("Skipping #{dep.name} at #{occ.file}:#{occ.line} (#{occ.reason})")
+          return
+        end
+        unless occ.status == "checked"
+          raise Dependabot::DependabotError, "Invalid Bicep occurrence status: #{occ.status}"
+        end
 
         version = occ.version
         return if version.nil? || version.empty?
@@ -139,11 +137,14 @@ module Dependabot
         occ_key = [dep.name, occ.file, occ.line, occ.column]
         return unless seen_occurrences.add?(occ_key)
 
-        entry = grouped[[dep.name, version]] ||= new_grouped_dependency(dep, version)
+        # Dependabot tracks updates by name. The oldest pin can need an update even when the newest is current.
+        current = Version.new(version)
+        entry = grouped[dep.name] ||= new_grouped_dependency(dep, current)
+        entry.version = current if current < entry.version
         entry.requirements << build_requirement(dep, occ, version)
       end
 
-      sig { params(dep: CliRunner::DiscoveredDependency, version: String).returns(GroupedDependency) }
+      sig { params(dep: CliRunner::DiscoveredDependency, version: Version).returns(GroupedDependency) }
       def new_grouped_dependency(dep, version)
         GroupedDependency.new(
           name: dep.name,
@@ -181,7 +182,7 @@ module Dependabot
       def build_dependency(entry, entrypoints)
         Dependency.new(
           name: entry.name,
-          version: entry.version,
+          version: entry.version.to_s,
           requirements: entry.requirements,
           package_manager: package_manager_name,
           metadata: {
@@ -196,7 +197,7 @@ module Dependabot
     end
   end
 
-  module BicepCli
+  module BicepCompiler
     class FileParser < Dependabot::Bicep::FileParser
       extend T::Sig
 
@@ -204,16 +205,16 @@ module Dependabot
 
       sig { override.returns(String) }
       def package_manager_name
-        Dependabot::Bicep::ECOSYSTEM_CLI
+        Dependabot::Bicep::ECOSYSTEM_COMPILER
       end
 
       sig { override.returns(String) }
       def dependency_kind
-        "cli"
+        "compiler"
       end
     end
   end
 end
 
 Dependabot::FileParsers.register("bicep_artifacts", Dependabot::Bicep::FileParser)
-Dependabot::FileParsers.register("bicep_cli", Dependabot::BicepCli::FileParser)
+Dependabot::FileParsers.register("bicep_compiler", Dependabot::BicepCompiler::FileParser)

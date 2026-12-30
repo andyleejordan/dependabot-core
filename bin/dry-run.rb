@@ -21,7 +21,7 @@
 # Package managers:
 # - bazel
 # - bicep_artifacts
-# - bicep_cli
+# - bicep_compiler
 # - bun
 # - bundler
 # - cargo
@@ -379,7 +379,7 @@ valid_package_managers = %w(
   apm
   bazel
   bicep_artifacts
-  bicep_cli
+  bicep_compiler
   bun
   bundler
   cargo

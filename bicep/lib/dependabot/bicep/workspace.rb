@@ -6,6 +6,7 @@ require "find"
 require "pathname"
 require "sorbet-runtime"
 require "dependabot/dependency_file"
+require "dependabot/file_filtering"
 require "dependabot/shared_helpers"
 
 module Dependabot
@@ -37,6 +38,7 @@ module Dependabot
 
       sig { params(work_dir: String, repo_rel_path: String).returns(T.nilable(String)) }
       def self.contained_file_path(work_dir, repo_rel_path)
+        validate_repo_path!(repo_rel_path)
         work_root = File.realpath(work_dir)
         candidate = File.expand_path(repo_rel_path.delete_prefix("/"), work_root)
         return nil unless candidate.start_with?("#{work_root}/")
@@ -55,20 +57,40 @@ module Dependabot
         clean_repo_path.relative_path_from(base_dir).to_s
       end
 
-      sig { params(raw_excludes: T.anything, _directory: String).returns(T::Array[String]) }
-      def self.normalize_exclude_patterns(raw_excludes, _directory)
-        case raw_excludes
-        when Array
-          raw_excludes.filter_map do |pattern|
-            case pattern
-            when String
-              cleaned = pattern.strip.delete_prefix("/")
-              cleaned unless cleaned.empty?
-            end
+      sig { params(path: String).void }
+      def self.validate_repo_path!(path)
+        return unless path.start_with?("/") || path.split("/").include?("..")
+
+        raise Dependabot::DependencyFileNotParseable.new(path, "Bicep path outside repository: #{path}")
+      end
+
+      sig { params(raw_excludes: T.anything, directories: T::Array[String]).returns(T::Array[String]) }
+      def self.normalize_exclude_patterns(raw_excludes, directories)
+        patterns = case raw_excludes
+                   when Array then raw_excludes.grep(String)
+                   else return []
+                   end
+
+        patterns.reject(&:empty?).flat_map do |pattern|
+          roots = pattern.start_with?("/") ? ["/"] : directories
+          roots.flat_map do |root|
+            path = FileFiltering.normalize_path(File.join(root, pattern))
+            next ["#{path}/**"] if pattern.end_with?("/")
+            next [path] if path.include?("*")
+
+            [path, "#{path}/**"]
           end
-        else
-          []
-        end
+        end.uniq
+      end
+
+      sig { params(files: T::Array[Dependabot::DependencyFile]).returns(T::Array[String]) }
+      def self.entrypoint_paths(files)
+        files.filter_map do |file|
+          # Grouped updates overlay reached modules too. Their siblings aren't new entrypoints.
+          next if file.support_file? || File.dirname(file.path) != file.directory
+
+          file.path.delete_prefix("/") if FileFetcher.bicep_entrypoint?(file.name)
+        end.uniq.sort
       end
 
       sig { params(source_root: String, work_dir: String).void }

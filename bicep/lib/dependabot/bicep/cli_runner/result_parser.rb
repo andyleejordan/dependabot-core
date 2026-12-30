@@ -22,10 +22,9 @@ module Dependabot
 
         sig { params(payload: T::Hash[String, T.anything], exit_status: Integer).returns(UpdateResult) }
         def self.parse_update_result(payload, exit_status)
-          raw_changed = payload["changedFiles"]
-          changed_files = case raw_changed
-                          when Array then raw_changed.grep(String)
-                          else []
+          changed_files = case (raw_changed = payload["changedFiles"])
+                          when Array then raw_changed.map { |path| required_string(path) }
+                          else raise Dependabot::DependabotError, "Invalid Bicep changedFiles"
                           end
 
           UpdateResult.new(
@@ -38,15 +37,11 @@ module Dependabot
 
         sig { params(raw_deps: T.anything).returns(T::Array[DiscoveredDependency]) }
         def self.parse_dependencies(raw_deps)
-          hash_entries(raw_deps).filter_map do |raw|
-            kind = optional_string(raw["kind"])
-            name = optional_string(raw["name"])
-            next unless kind && name
-
+          hash_entries(raw_deps).map do |raw|
             DiscoveredDependency.new(
-              kind: kind,
+              kind: required_string(raw["kind"]),
               type: optional_string(raw["type"]),
-              name: name,
+              name: required_string(raw["name"]),
               occurrences: parse_occurrences(raw["occurrences"]),
               versions: parse_versions(raw["versions"])
             )
@@ -55,18 +50,18 @@ module Dependabot
 
         sig { params(raw_occurrences: T.anything).returns(T::Array[DiscoveredOccurrence]) }
         def self.parse_occurrences(raw_occurrences)
-          hash_entries(raw_occurrences).filter_map do |raw|
+          hash_entries(raw_occurrences).map do |raw|
             location = parse_location(raw["location"])
-            reference = optional_string(raw["reference"])
-            status = optional_string(raw["status"])
-            next unless location && reference && status
+            raise Dependabot::DependabotError, "Invalid Bicep occurrence location" unless location
+
+            status = required_string(raw["status"])
 
             DiscoveredOccurrence.new(
               file: location.file,
               line: location.line,
               column: location.column,
-              reference: reference,
-              version: optional_string(raw["version"]),
+              reference: required_string(raw["reference"]),
+              version: status == "checked" ? required_string(raw["version"]) : optional_string(raw["version"]),
               status: status,
               reason: optional_string(raw["reason"])
             )
@@ -75,14 +70,10 @@ module Dependabot
 
         sig { params(raw_versions: T.anything).returns(T::Array[DiscoveredVersion]) }
         def self.parse_versions(raw_versions)
-          hash_entries(raw_versions).filter_map do |raw|
-            version = optional_string(raw["version"])
-            target = optional_string(raw["target"])
-            next unless version && target
-
+          hash_entries(raw_versions).map do |raw|
             DiscoveredVersion.new(
-              version: version,
-              target: target,
+              version: required_string(raw["version"]),
+              target: required_string(raw["target"]),
               published_at: optional_string(raw["publishedAt"])
             )
           end
@@ -90,14 +81,10 @@ module Dependabot
 
         sig { params(raw_errors: T.anything).returns(T::Array[CliError]) }
         def self.parse_errors(raw_errors)
-          hash_entries(raw_errors).filter_map do |raw|
-            code = optional_string(raw["code"])
-            message = optional_string(raw["message"])
-            next unless code && message
-
+          hash_entries(raw_errors).map do |raw|
             CliError.new(
-              code: code,
-              message: message,
+              code: required_string(raw["code"]),
+              message: required_string(raw["message"]),
               location: parse_location(raw["location"])
             )
           end
@@ -118,6 +105,14 @@ module Dependabot
           end
         end
 
+        sig { params(value: T.anything).returns(String) }
+        def self.required_string(value)
+          string = optional_string(value)
+          return string if string && !string.empty?
+
+          raise Dependabot::DependabotError, "Invalid Bicep response: expected a nonempty string"
+        end
+
         sig { params(value: T.anything).returns(T.nilable(String)) }
         def self.optional_string(value)
           case value
@@ -135,9 +130,11 @@ module Dependabot
         sig { params(value: T.anything).returns(T::Array[T::Hash[T.anything, T.anything]]) }
         def self.hash_entries(value)
           case value
-          when Array then value.grep(Hash)
-          else []
+          when Array
+            return value.grep(Hash) if value.all?(Hash)
           end
+
+          raise Dependabot::DependabotError, "Invalid Bicep response: expected an array of objects"
         end
       end
     end

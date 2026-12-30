@@ -17,7 +17,7 @@ function ensure_compatible_docker_api_version() {
 
 function set_tag() {
     case $ECOSYSTEM in
-      bicep_artifacts|bicep_cli)
+      bicep_artifacts|bicep_compiler)
         TAG=bicep
         ;;
       docker_compose)
@@ -58,7 +58,7 @@ function set_tag() {
 
 function get_dockerfile_path() {
     case $ECOSYSTEM in
-      bicep_artifacts|bicep_cli)
+      bicep_artifacts|bicep_compiler)
         echo "bicep/Dockerfile"
         ;;
       docker_compose)

@@ -7,12 +7,12 @@ require "dependabot/bicep/metadata_finder"
 
 RSpec.describe Dependabot::Bicep::MetadataFinder do
   describe "#source_url" do
-    it "returns Azure/bicep for bicep_cli" do
+    it "returns Azure/bicep for bicep_compiler" do
       dependency = Dependabot::Dependency.new(
         name: "bicep",
         version: "0.50.0",
         requirements: [],
-        package_manager: "bicep_cli"
+        package_manager: "bicep_compiler"
       )
       finder = described_class.new(dependency: dependency, credentials: [])
       expect(finder.source_url).to eq("https://github.com/Azure/bicep")
@@ -20,7 +20,7 @@ RSpec.describe Dependabot::Bicep::MetadataFinder do
 
     it "returns Azure/bicep-registry-modules for public MCR Bicep artifacts" do
       dependency = Dependabot::Dependency.new(
-        name: "mcr.microsoft.com/bicep/avm/res/storage/storage-account",
+        name: "br:mcr.microsoft.com/bicep/avm/res/storage/storage-account",
         version: "0.9.1",
         requirements: [],
         package_manager: "bicep_artifacts"

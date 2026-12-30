@@ -29,7 +29,7 @@ module Dependabot
             .returns(T::Array[Dependabot::Package::PackageRelease])
         end
         def apply_post_fetch_latest_versions_filter(releases)
-          filter_cli_prereleases(releases)
+          filter_compiler_prereleases(releases)
         end
 
         sig do
@@ -38,12 +38,20 @@ module Dependabot
             .returns(T::Array[Dependabot::Package::PackageRelease])
         end
         def apply_post_fetch_lowest_security_fix_versions_filter(releases)
-          filter_cli_prereleases(releases)
+          filter_compiler_prereleases(releases)
         end
 
         sig { override.returns(T::Boolean) }
         def cooldown_enabled?
           true
+        end
+
+        sig { override.returns(T::Boolean) }
+        def wants_prerelease?
+          dependency.package_manager == ECOSYSTEM_ARTIFACTS && dependency.requirements.all? do |requirement|
+            version = requirement.requirement_string
+            !version.nil? && Version.new(version).prerelease?
+          end
         end
 
         private
@@ -85,8 +93,8 @@ module Dependabot
           params(releases: T::Array[Dependabot::Package::PackageRelease])
             .returns(T::Array[Dependabot::Package::PackageRelease])
         end
-        def filter_cli_prereleases(releases)
-          return releases unless dependency.package_manager == ECOSYSTEM_CLI
+        def filter_compiler_prereleases(releases)
+          return releases unless dependency.package_manager == ECOSYSTEM_COMPILER
 
           # `bicep.version` in bicepconfig.json does not support prerelease versions.
           releases.reject { |release| release.version.prerelease? }

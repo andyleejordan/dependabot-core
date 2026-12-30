@@ -5,9 +5,9 @@ Gem::Specification.new do |spec|
     Bundler.load_gemspec_uncached("../common/dependabot-common.gemspec")
 
   spec.name         = "dependabot-bicep"
-  spec.summary      = "Provides Dependabot support for Bicep artifacts and CLI versions"
+  spec.summary      = "Provides Dependabot support for Bicep artifacts and compiler pins"
   spec.description  = "dependabot-bicep provides support for updating Bicep OCI artifacts " \
-                      "(bicep-artifacts) and Bicep CLI version pins (bicep-cli) via Dependabot."
+                      "(bicep-artifacts) and Bicep compiler version pins (bicep-compiler) via Dependabot."
 
   spec.author       = common_gemspec.author
   spec.email        = common_gemspec.email

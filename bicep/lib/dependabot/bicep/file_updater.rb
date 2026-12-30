@@ -47,24 +47,65 @@ module Dependabot
       end
       def update_dependency(work_dir, dependency, modified_repo_paths)
         target_version = dependency.version
-        from_version = dependency.previous_version
-        return if target_version.nil? || target_version == from_version
+        return if target_version.nil? || target_version == dependency.previous_version
 
-        result = cli_runner.run_update(
-          working_directory: work_dir,
-          entrypoints: entrypoints_for(dependency),
-          kind: kind_for(dependency),
-          target: target_for(dependency, target_version),
-          from_version: from_version,
-          exclude_patterns: exclude_patterns_for(dependency)
-        )
+        from_versions = changed_versions(dependency)
+        entrypoints = dependency.metadata_string_array(:entrypoints) || Workspace.entrypoint_paths(dependency_files)
+        kind = dependency.package_manager == ECOSYSTEM_COMPILER ? "compiler" : "artifact"
+        exclusions = exclude_patterns_for(dependency)
+        if modified_repo_paths.any?
+          inventory = cli_runner.run_outdated(
+            working_directory: work_dir, entrypoints: entrypoints, kind: kind, exclude_patterns: exclusions
+          )
+          from_versions = remaining_versions(inventory, dependency, modified_repo_paths, from_versions)
+        end
 
-        result.changed_files.each { |rel_path| modified_repo_paths.add(rel_path) }
+        target = target_for(dependency, target_version)
+        from_versions.each do |from_version|
+          result = cli_runner.run_update(
+            working_directory: work_dir,
+            entrypoints: entrypoints,
+            kind: kind,
+            target: target,
+            from_version: from_version,
+            exclude_patterns: exclusions
+          )
+
+          raise Dependabot::DependencyFileNotResolvable, "Bicep reported no changes" if result.changed_files.empty?
+
+          result.changed_files.each { |rel_path| modified_repo_paths.add(rel_path) }
+        end
+      end
+
+      sig { params(dependency: Dependabot::Dependency).returns(T::Array[String]) }
+      def changed_versions(dependency)
+        previous = (dependency.previous_requirements || []).filter_map(&:requirement_string).uniq
+        previous = Array(dependency.previous_version) if previous.empty?
+        raise Dependabot::DependencyFileNotResolvable, "Missing Bicep --from version" if previous.empty?
+
+        previous - dependency.requirements.filter_map(&:requirement_string)
+      end
+
+      sig do
+        params(
+          inventory: CliRunner::OutdatedResult,
+          dependency: Dependabot::Dependency,
+          modified: T::Set[String],
+          from_versions: T::Array[String]
+        ).returns(T::Array[String])
+      end
+      def remaining_versions(inventory, dependency, modified, from_versions)
+        occurrences = inventory.dependencies.select { |dep| dep.name == dependency.name }
+                               .flat_map(&:occurrences).select { |occ| occ.status == "checked" }
+        updated = occurrences.any? { |occ| modified.include?(occ.file) && occ.version == dependency.version }
+        return from_versions unless updated
+
+        from_versions & occurrences.filter_map(&:version)
       end
 
       sig { override.void }
       def check_required_files
-        return if entrypoint_files.any?
+        return if Workspace.entrypoint_paths(dependency_files).any?
 
         raise "Could not find any Bicep entrypoints (.bicep or .bicepparam) to update."
       end
@@ -74,69 +115,32 @@ module Dependabot
         @cli_runner ||= T.let(CliRunner.new, T.nilable(CliRunner))
       end
 
-      sig { returns(T::Array[Dependabot::DependencyFile]) }
-      def entrypoint_files
-        dependency_files.select do |file|
-          !file.support_file? && FileFetcher.bicep_entrypoint?(file.name)
-        end
-      end
-
       sig { returns(String) }
       def directory
         dependency_files.first&.directory || "/"
       end
 
       sig { params(dependency: Dependabot::Dependency).returns(T::Array[String]) }
-      def entrypoints_for(dependency)
-        from_metadata = dependency.metadata[:entrypoints]
-        if from_metadata.is_a?(Array)
-          filtered = from_metadata.grep(String).reject(&:empty?)
-          return filtered if filtered.any?
-        end
-
-        entrypoint_files.map { |file| file.path.delete_prefix("/") }.uniq.sort
-      end
-
-      sig { params(dependency: Dependabot::Dependency).returns(T::Array[String]) }
       def exclude_patterns_for(dependency)
-        return Workspace.normalize_exclude_patterns(options[:exclude_paths], directory) if
-          options.key?(:exclude_paths)
+        return dependency.metadata_string_array(:exclude_patterns) || [] unless options.key?(:exclude_paths)
 
-        from_metadata = dependency.metadata[:exclude_patterns]
-        from_metadata.is_a?(Array) ? from_metadata.grep(String) : []
-      end
-
-      sig { params(dependency: Dependabot::Dependency).returns(String) }
-      def kind_for(dependency)
-        dependency.package_manager == ECOSYSTEM_CLI ? "cli" : "artifacts"
+        Workspace.normalize_exclude_patterns(options[:exclude_paths], dependency_files.map(&:directory).uniq)
       end
 
       sig { params(dependency: Dependabot::Dependency, target_version: String).returns(String) }
       def target_for(dependency, target_version)
-        from_metadata = target_from_metadata(dependency, target_version)
-        return from_metadata if from_metadata
-
-        return target_version if dependency.package_manager == ECOSYSTEM_CLI
-
-        "br:#{dependency.name.delete_prefix('br:')}:#{target_version}"
-      end
-
-      sig { params(dependency: Dependabot::Dependency, target_version: String).returns(T.nilable(String)) }
-      def target_from_metadata(dependency, target_version)
-        available = dependency.metadata[:available_versions]
-        return nil unless available.is_a?(Array)
-
-        match = available.grep(Hash).find do |entry|
+        versions = dependency.metadata_array(:available_versions) || []
+        match = versions.grep(Hash).find do |entry|
           case (version = entry["version"])
           when String then version == target_version
           else false
           end
         end
-        return nil unless match
-
-        case (target = match["target"])
-        when String then target unless target.empty?
+        case (target = match&.fetch("target", nil))
+        when String then return target unless target.empty?
         end
+
+        raise Dependabot::DependencyFileNotResolvable, "Missing Bicep target for #{dependency.name} #{target_version}"
       end
 
       sig { params(work_dir: String, modified_repo_paths: T::Set[String]).returns(T::Array[Dependabot::DependencyFile]) }
@@ -145,7 +149,7 @@ module Dependabot
 
         modified_repo_paths.sort.filter_map do |repo_rel_path|
           full_path = Workspace.contained_file_path(work_dir, repo_rel_path)
-          next unless full_path
+          raise Dependabot::DependabotError, "Invalid Bicep changed file: #{repo_rel_path}" unless full_path
 
           new_content = File.read(full_path)
           normalized_path = "/#{repo_rel_path.delete_prefix('/')}"
@@ -180,4 +184,4 @@ module Dependabot
 end
 
 Dependabot::FileUpdaters.register("bicep_artifacts", Dependabot::Bicep::FileUpdater)
-Dependabot::FileUpdaters.register("bicep_cli", Dependabot::Bicep::FileUpdater)
+Dependabot::FileUpdaters.register("bicep_compiler", Dependabot::Bicep::FileUpdater)

@@ -12,4 +12,4 @@ require "dependabot/bicep/file_updater"
 require "dependabot/bicep/metadata_finder"
 
 require "dependabot/bicep_artifacts"
-require "dependabot/bicep_cli"
+require "dependabot/bicep_compiler"
