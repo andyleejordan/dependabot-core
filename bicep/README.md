@@ -11,6 +11,8 @@ Both jobs use the same CLI bundled in the `bicep` updater image. Neither job ins
 
 The [dependency commands](https://github.com/Azure/bicep/blob/853255efb56d71be1dcc83eb8eb2b887d0274056/docs/experimental/dependency-commands.md) are experimental and **not in the release pinned in the Dockerfile**. For local integration, pass a `bicep-local` build context containing the prerelease Linux executable named `bicep-linux-x64` or `bicep-linux-arm64`. The default image needs a release with these commands before rollout. Private registry support still needs verification through the credential proxy.
 
+File fetching requires the beta ecosystems flag. These are the proposed configuration names, not yet available on GitHub:
+
 ```yaml
 version: 2
 updates:
@@ -28,16 +30,24 @@ The configured directories select `.bicep` and `.bicepparam` entrypoints. Bicep 
 
 `bicep dependency outdated --kind artifact` or `--kind compiler` supplies candidate versions, publication dates for cooldowns, and exact targets. Dependabot passes the selected `target` unchanged to `bicep dependency update` with `--from` set to the current version. Both commands use [schema version 1 JSON](https://github.com/Azure/bicep/blob/853255efb56d71be1dcc83eb8eb2b887d0274056/docs/experimental/dependency-json.md). A nonzero exit or any reported error discards the entire inventory or temporary workspace, including files already written.
 
+### Previewing both updates
+
+Use a trusted Linux build of the [Bicep dependency commands](https://github.com/Azure/bicep/pull/20744) for the container's architecture. From the repository root, copy the executable into the development shell's `tmp` mount:
+
+```sh
+mkdir -p tmp
+install -m 755 /path/to/bicep-linux-x64 tmp/bicep-preview
+bin/docker-dev-shell bicep
+```
+
+Inside the shell, run:
+
+```sh
+DEPENDABOT_BICEP_CLI_PATH="$PWD/tmp/bicep-preview" bash bicep/script/demo
+```
+
+The demo uses a temporary local repository and live public release data. It prints PR previews without opening PRs. With no cooldown, expect a module tag change in `infra/main.bicep` and a separate compiler pin change in `infra/bicepconfig.json`. Compare those with the 365-day runs. The versions that qualify depend on the run date and the releases' `publishedAt` values.
+
 ### Running the tests
 
-1. Start a development shell
-
-   ```sh
-   $ bin/docker-dev-shell bicep
-   ```
-
-2. Run the test suite
-
-   ```sh
-   [dependabot-core-dev] ~ $ cd bicep && rspec
-   ```
+Run `bin/test bicep` from the repository root. The specs don't need a preview CLI or registry access.

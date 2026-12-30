@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+demo=$(mktemp -d)
+trap 'rm -rf "$demo"' EXIT
+cd "$demo"
+
+repo=tmp/local/bicep-demo
+git init -q "$repo"
+mkdir -p "$repo/infra"
+cat > "$repo/infra/main.bicep" <<'BICEP'
+module storage 'br/public:avm/res/storage/storage-account:0.33.1' = {
+  name: 'storage'
+  params: {
+    name: 'examplestorage'
+  }
+}
+BICEP
+cat > "$repo/infra/bicepconfig.json" <<'JSON'
+{
+  "bicep": {
+    "version": "0.41.2"
+  }
+}
+JSON
+
+"${DEPENDABOT_BICEP_CLI_PATH:-bicep}" --version
+for manager in bicep_artifacts bicep_compiler; do
+  for days in 0 365; do
+    echo "=== $manager, cooldown $days days ==="
+    ruby "$root/bin/dry-run.rb" --cache files --dir /infra --enable-beta-ecosystems \
+      --cooldown "{\"default-days\":$days}" --pull-request "$manager" local/bicep-demo
+  done
+done
