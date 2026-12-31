@@ -183,5 +183,5 @@ module Dependabot
   end
 end
 
-Dependabot::FileUpdaters.register("bicep_artifacts", Dependabot::Bicep::FileUpdater)
+Dependabot::FileUpdaters.register("bicep_artifact", Dependabot::Bicep::FileUpdater)
 Dependabot::FileUpdaters.register("bicep_compiler", Dependabot::Bicep::FileUpdater)

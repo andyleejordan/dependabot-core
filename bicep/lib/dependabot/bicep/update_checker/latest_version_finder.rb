@@ -48,7 +48,7 @@ module Dependabot
 
         sig { override.returns(T::Boolean) }
         def wants_prerelease?
-          dependency.package_manager == ECOSYSTEM_ARTIFACTS && dependency.requirements.all? do |requirement|
+          dependency.package_manager == ECOSYSTEM_ARTIFACT && dependency.requirements.all? do |requirement|
             version = requirement.requirement_string
             !version.nil? && Version.new(version).prerelease?
           end

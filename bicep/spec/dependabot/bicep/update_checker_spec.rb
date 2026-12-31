@@ -29,7 +29,7 @@ RSpec.describe Dependabot::Bicep::UpdateChecker do
     ]
   end
   sig { returns(String) }
-  let(:package_manager) { "bicep_artifacts" }
+  let(:package_manager) { "bicep_artifact" }
   sig { returns(String) }
   let(:dependency_name) { "br:mcr.microsoft.com/bicep/avm/res/storage/storage-account" }
   sig { returns(String) }

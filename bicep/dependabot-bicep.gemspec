@@ -7,7 +7,7 @@ Gem::Specification.new do |spec|
   spec.name         = "dependabot-bicep"
   spec.summary      = "Provides Dependabot support for Bicep artifacts and compiler pins"
   spec.description  = "dependabot-bicep provides support for updating Bicep OCI artifacts " \
-                      "(bicep-artifacts) and Bicep compiler version pins (bicep-compiler) via Dependabot."
+                      "(bicep-artifact) and Bicep compiler version pins (bicep-compiler) via Dependabot."
 
   spec.author       = common_gemspec.author
   spec.email        = common_gemspec.email

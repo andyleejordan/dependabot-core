@@ -59,7 +59,7 @@ module Dependabot
 
       sig { returns(String) }
       def package_manager_name
-        ECOSYSTEM_ARTIFACTS
+        ECOSYSTEM_ARTIFACT
       end
 
       sig { returns(String) }
@@ -216,5 +216,5 @@ module Dependabot
   end
 end
 
-Dependabot::FileParsers.register("bicep_artifacts", Dependabot::Bicep::FileParser)
+Dependabot::FileParsers.register("bicep_artifact", Dependabot::Bicep::FileParser)
 Dependabot::FileParsers.register("bicep_compiler", Dependabot::BicepCompiler::FileParser)

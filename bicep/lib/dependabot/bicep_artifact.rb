@@ -11,7 +11,7 @@ require "dependabot/bicep/metadata_finder"
 
 require "dependabot/pull_request_creator/labeler"
 Dependabot::PullRequestCreator::Labeler
-  .register_label_details("bicep_artifacts", name: "bicep", colour: "0078d4")
+  .register_label_details("bicep_artifact", name: "bicep", colour: "0078d4")
 
 require "dependabot/dependency"
-Dependabot::Dependency.register_production_check("bicep_artifacts", ->(_) { true })
+Dependabot::Dependency.register_production_check("bicep_artifact", ->(_) { true })

@@ -83,5 +83,5 @@ module Dependabot
   end
 end
 
-Dependabot::UpdateCheckers.register("bicep_artifacts", Dependabot::Bicep::UpdateChecker)
+Dependabot::UpdateCheckers.register("bicep_artifact", Dependabot::Bicep::UpdateChecker)
 Dependabot::UpdateCheckers.register("bicep_compiler", Dependabot::Bicep::UpdateChecker)

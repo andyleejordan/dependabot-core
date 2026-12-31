@@ -4,7 +4,7 @@ Bicep support for [`dependabot-core`](https://github.com/dependabot/dependabot-c
 
 This gem implements two ecosystems backed by the `bicep dependency` CLI (`schemaVersion: 1`, [REP 0028](https://github.com/Azure/bicep-reps/blob/main/active/0028-bicep-update-discovery.md)):
 
-- `bicep-artifacts` (`bicep_artifacts`): OCI registry modules and extensions declared in `.bicep`, `.bicepparam`, and `bicepconfig.json`.
+- `bicep-artifact` (`bicep_artifact`): OCI registry modules and extensions declared in `.bicep`, `.bicepparam`, and `bicepconfig.json`.
 - `bicep-compiler` (`bicep_compiler`): Exact `bicep.version` pins in `bicepconfig.json`.
 
 Both jobs use the same CLI bundled in the `bicep` updater image. Neither job installs the project's compiler, compiles the project, or changes resource API versions. Compiler ranges are reported in the log and left alone.
@@ -16,7 +16,7 @@ File fetching requires the beta ecosystems flag. These are the proposed configur
 ```yaml
 version: 2
 updates:
-  - package-ecosystem: bicep-artifacts
+  - package-ecosystem: bicep-artifact
     directory: /infra
     schedule:
       interval: weekly

@@ -28,7 +28,7 @@ RSpec.describe Dependabot::Bicep::FileUpdater do
       previous_version: "0.9.1",
       requirements: [{ requirement: "0.10.0", file: "main.bicep", groups: [], source: nil }],
       previous_requirements: [{ requirement: "0.9.1", file: "main.bicep", groups: [], source: nil }],
-      package_manager: "bicep_artifacts",
+      package_manager: "bicep_artifact",
       metadata: {
         available_versions: [
           {

@@ -11,5 +11,5 @@ require "dependabot/bicep/update_checker"
 require "dependabot/bicep/file_updater"
 require "dependabot/bicep/metadata_finder"
 
-require "dependabot/bicep_artifacts"
+require "dependabot/bicep_artifact"
 require "dependabot/bicep_compiler"

@@ -7,7 +7,7 @@ require "dependabot/bicep/version"
 
 module Dependabot
   module Bicep
-    ECOSYSTEM_ARTIFACTS = "bicep_artifacts"
+    ECOSYSTEM_ARTIFACT = "bicep_artifact"
     ECOSYSTEM_COMPILER = "bicep_compiler"
     PACKAGE_MANAGER = "bicep"
 

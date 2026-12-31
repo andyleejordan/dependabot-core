@@ -31,5 +31,5 @@ module Dependabot
   end
 end
 
-Dependabot::MetadataFinders.register("bicep_artifacts", Dependabot::Bicep::MetadataFinder)
+Dependabot::MetadataFinders.register("bicep_artifact", Dependabot::Bicep::MetadataFinder)
 Dependabot::MetadataFinders.register("bicep_compiler", Dependabot::Bicep::MetadataFinder)

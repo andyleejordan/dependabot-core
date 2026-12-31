@@ -121,7 +121,7 @@ RSpec.describe Dependabot::Bicep::FileParser do
       dep = deps.fetch(0)
       expect(dep.name).to eq("br:mcr.microsoft.com/bicep/avm/res/storage/storage-account")
       expect(dep.version).to eq("0.9.1")
-      expect(dep.package_manager).to eq("bicep_artifacts")
+      expect(dep.package_manager).to eq("bicep_artifact")
       expect(dep.requirements.fetch(0).file).to eq("../shared/storage.bicep")
       expect(dep.requirements.fetch(0).requirement).to eq("0.9.1")
       expect(dep.metadata[:available_versions]).to contain_exactly(

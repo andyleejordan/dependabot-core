@@ -26,7 +26,7 @@ cat > "$repo/infra/bicepconfig.json" <<'JSON'
 JSON
 
 "${DEPENDABOT_BICEP_CLI_PATH:-bicep}" --version
-for manager in bicep_artifacts bicep_compiler; do
+for manager in bicep_artifact bicep_compiler; do
   for days in 0 365; do
     echo "=== $manager, cooldown $days days ==="
     ruby "$root/bin/dry-run.rb" --cache files --dir /infra --enable-beta-ecosystems \
