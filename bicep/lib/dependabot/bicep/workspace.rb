@@ -19,22 +19,41 @@ module Dependabot
           .params(
             repo_contents_path: T.nilable(String),
             dependency_files: T::Array[Dependabot::DependencyFile],
+            read_only: T::Boolean,
             block: T.proc.params(dir: String).returns(T.type_parameter(:U))
           )
           .returns(T.type_parameter(:U))
       end
-      def self.with_isolated_workspace(repo_contents_path:, dependency_files:, &block)
+      def self.with_workspace(repo_contents_path:, dependency_files:, read_only: false, &block)
+        root = File.realpath(repo_contents_path) if repo_contents_path && Dir.exist?(repo_contents_path)
+        return yield(root) if read_only && root && checkout_matches?(root, dependency_files)
+
+        # The repo helper can reset the checkout or yield a group's subdirectory. Updates need
+        # an isolated repository root because Bicep can edit inherited configs before failing.
         SharedHelpers.in_a_temporary_directory do |temp_dir|
           work_dir = File.realpath(temp_dir.to_s)
-
-          copy_repo_without_symlinks(repo_contents_path, work_dir) if
-            repo_contents_path && Dir.exist?(repo_contents_path)
-
+          copy_repo_without_symlinks(root, work_dir) if root
           overlay_dependency_files(work_dir, dependency_files)
 
           yield(work_dir)
         end
       end
+
+      sig { params(root: String, files: T::Array[Dependabot::DependencyFile]).returns(T::Boolean) }
+      def self.checkout_matches?(root, files)
+        # Discovery follows references beyond the entrypoints. Keep the same symlink policy as updates.
+        git_dir = File.join(root, ".git")
+        Find.find(root, ignore_error: false) do |path|
+          Find.prune if path == git_dir
+          return false if File.symlink?(path)
+        end
+
+        files.all? do |file|
+          path = File.join(root, file.path)
+          file.content && File.file?(path) && File.binread(path) == file.decoded_content.b
+        end
+      end
+      private_class_method :checkout_matches?
 
       sig { params(work_dir: String, repo_rel_path: String).returns(T.nilable(String)) }
       def self.contained_file_path(work_dir, repo_rel_path)
@@ -97,11 +116,10 @@ module Dependabot
 
       sig { params(source_root: String, work_dir: String).void }
       def self.copy_repo_without_symlinks(source_root, work_dir)
-        real_source = File.realpath(source_root)
-        Find.find(real_source) do |path|
-          next if path == real_source
+        Find.find(source_root, ignore_error: false) do |path|
+          next if path == source_root
 
-          rel = path.delete_prefix("#{real_source}/")
+          rel = path.delete_prefix("#{source_root}/")
           if rel == ".git" || File.symlink?(path)
             Find.prune
             next
@@ -128,7 +146,7 @@ module Dependabot
           next unless full_path.start_with?("#{work_dir}/")
 
           FileUtils.mkdir_p(File.dirname(full_path))
-          File.write(full_path, T.must(file.content))
+          File.binwrite(full_path, file.decoded_content)
         end
       end
       private_class_method :overlay_dependency_files

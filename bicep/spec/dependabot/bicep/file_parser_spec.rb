@@ -48,6 +48,24 @@ RSpec.describe Dependabot::Bicep::FileParser do
     allow(Dependabot::Bicep::CliRunner).to receive(:new).and_return(cli_runner)
   end
 
+  it "does not expose a symlinked config to discovery even when the entrypoint matches" do
+    Dir.mktmpdir do |repo_dir|
+      FileUtils.mkdir_p(File.join(repo_dir, "infra/app"))
+      main = dependency_files.fetch(0)
+      File.write(File.join(repo_dir, "infra/app/main.bicep"), main.decoded_content)
+      File.symlink("main.bicep", File.join(repo_dir, "infra/app/bicepconfig.json"))
+
+      allow(cli_runner).to receive(:run_outdated) do |**kwargs|
+        expect(File.exist?(File.join(kwargs[:working_directory], "infra/app/bicepconfig.json"))).to be(false)
+        Dependabot::Bicep::CliRunner::OutdatedResult.new(
+          schema_version: 1, exit_status: 0, dependencies: [], errors: []
+        )
+      end
+
+      described_class.new(dependency_files: [main], source: source, repo_contents_path: repo_dir).parse
+    end
+  end
+
   it "overlays in-memory dependency_files into an isolated workspace and maps occurrence paths" do
     dependency_files << Dependabot::DependencyFile.new(
       name: "../shared/storage.bicep",

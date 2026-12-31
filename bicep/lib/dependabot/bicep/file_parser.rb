@@ -29,9 +29,10 @@ module Dependabot
         entrypoints = Workspace.entrypoint_paths(dependency_files)
         return [] if entrypoints.empty?
 
-        result = Workspace.with_isolated_workspace(
+        result = Workspace.with_workspace(
           repo_contents_path: repo_contents_path,
-          dependency_files: dependency_files
+          dependency_files: dependency_files,
+          read_only: true
         ) do |working_directory|
           cli_runner.run_outdated(
             working_directory: working_directory,

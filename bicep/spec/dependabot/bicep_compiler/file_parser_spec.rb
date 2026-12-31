@@ -2,9 +2,47 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "tmpdir"
 require "dependabot/bicep"
 
 RSpec.describe Dependabot::BicepCompiler::FileParser do
+  it "reads the checkout directly but edits an inherited pin only in the temporary workspace" do
+    Dir.mktmpdir do |repo|
+      main = Dependabot::DependencyFile.new(name: "main.bicep", directory: "/build/app", content: "param x string\n")
+      FileUtils.mkdir_p(File.join(repo, "build/app"))
+      File.write(File.join(repo, main.path), main.decoded_content)
+      config = "build/bicepconfig.json"
+      original = '{"bicep":{"version":"0.41.2"}}'
+      File.write(File.join(repo, config), original)
+      status = instance_double(Dependabot::CommandHelpers::ProcessStatus, exitstatus: 0)
+      allow(Dependabot::CommandHelpers).to receive(:capture3_with_timeout) do |command, **|
+        root = command.last.fetch(:chdir)
+        if command.include?("outdated")
+          expect(root).to eq(File.realpath(repo))
+          [fixture("compiler.json"), "", status, 0.1]
+        else
+          expect(root).not_to eq(File.realpath(repo))
+          path = File.join(root, config)
+          File.write(path, File.read(path).sub("0.41.2", "0.50.24"))
+          [{ schemaVersion: 1, changedFiles: [config], errors: [] }.to_json, "", status, 0.1]
+        end
+      end
+
+      pin = described_class.new(dependency_files: [main], source: nil, repo_contents_path: repo).parse.fetch(0)
+      checker = Dependabot::Bicep::UpdateChecker.new(dependency: pin, dependency_files: [main], credentials: [])
+      updater = Dependabot::Bicep::FileUpdater.new(
+        dependencies: checker.updated_dependencies(requirements_to_unlock: :own),
+        dependency_files: [main],
+        credentials: [],
+        repo_contents_path: repo
+      )
+      edit = updater.updated_dependency_files.fetch(0)
+      expect(edit.path).to eq("/build/bicepconfig.json")
+      expect(edit.content).to include("0.50.24")
+      expect(File.read(File.join(repo, config))).to eq(original)
+    end
+  end
+
   it "updates distinct older pins once each without downgrading newer pins" do
     files = [Dependabot::DependencyFile.new(name: "main.bicep", content: "param x string\n")]
     inventory = JSON.parse(fixture("compiler.json"))

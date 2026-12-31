@@ -28,6 +28,8 @@ updates:
 
 The configured directories select `.bicep` and `.bicepparam` entrypoints. Bicep follows local references and inherited configuration in the repository, so an update can edit a shared file outside `/infra`. Excluded files remain readable but aren't edited.
 
+Discovery reads the checkout directly when the fetched files match it and the working tree contains no symlinks. Otherwise, Dependabot uses a temporary copy with the current dependency files overlaid. Updates always use a temporary copy. The copy omits symlinks, so references through symlinks aren't supported.
+
 `bicep dependency outdated --kind artifact` or `--kind compiler` supplies candidate versions, publication dates for cooldowns, and exact targets. Dependabot passes the selected `target` unchanged to `bicep dependency update` with `--from` set to the current version. Both commands use [schema version 1 JSON](https://github.com/Azure/bicep/blob/853255efb56d71be1dcc83eb8eb2b887d0274056/docs/experimental/dependency-json.md). A nonzero exit or any reported error discards the entire inventory or temporary workspace, including files already written.
 
 ### Previewing both updates

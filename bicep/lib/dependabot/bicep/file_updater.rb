@@ -18,7 +18,7 @@ module Dependabot
 
       sig { override.returns(T::Array[Dependabot::DependencyFile]) }
       def updated_dependency_files
-        updated_files = Workspace.with_isolated_workspace(
+        updated_files = Workspace.with_workspace(
           repo_contents_path: repo_contents_path,
           dependency_files: dependency_files
         ) do |work_dir|
