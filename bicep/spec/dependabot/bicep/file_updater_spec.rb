@@ -171,28 +171,56 @@ RSpec.describe Dependabot::Bicep::FileUpdater do
       expect(updated.map(&:name)).to eq(["main.bicep"])
     end
 
-    it "discards partial edits when bicep dependency update fails mid-write" do
+    it "keeps a failed multi-pin update out of the next group member's shared file" do
+      source = <<~BICEP
+        module networkA 'br/public:avm/res/network/virtual-network:0.1.0' = { name: 'networkA' }
+        module networkB 'br/public:avm/res/network/virtual-network:0.2.0' = { name: 'networkB' }
+        module storage 'br/public:avm/res/storage/storage-account:0.9.1' = { name: 'storage' }
+      BICEP
+      entrypoint = Dependabot::DependencyFile.new(
+        name: "main.bicep",
+        directory: "/infra/app",
+        content: "module shared '../shared/modules.bicep' = { name: 'shared' }\n"
+      )
+      shared_path = "infra/shared/modules.bicep"
       Dir.mktmpdir do |repo_dir|
-        FileUtils.mkdir_p(File.join(repo_dir, "infra/app"))
-        File.write(
-          File.join(repo_dir, "infra/app/main.bicep"),
-          "module sa 'br/public:avm/res/storage/storage-account:0.9.1' = {}\n"
-        )
+        FileUtils.mkdir_p(File.join(repo_dir, "infra/shared"))
+        File.write(File.join(repo_dir, shared_path), source)
 
-        allow(cli_runner).to receive(:run_update) do |**kwargs|
-          File.write(File.join(kwargs[:working_directory], "infra/app/main.bicep"), "// partial edit\n")
-          raise Dependabot::DependabotError, "write failed on second file"
+        allow(cli_runner).to receive(:run_update) do |working_directory:, from_version:, target:, **|
+          path = File.join(working_directory, shared_path)
+          if from_version == "0.2.0"
+            expect(File.read(path)).to include("virtual-network:0.11.0")
+            raise Dependabot::PrivateSourceBadResponse.new("mcr.microsoft.com", "HTTP 502")
+          end
+
+          File.write(path, File.read(path).sub(from_version, target.split(":").last))
+          Dependabot::Bicep::CliRunner::UpdateResult.new(
+            schema_version: 1, changed_files: [shared_path], errors: [], exit_status: 0
+          )
         end
 
-        updater = described_class.new(
-          dependencies: [dependency],
-          dependency_files: dependency_files,
-          credentials: [],
-          repo_contents_path: repo_dir
-        )
+        update = lambda do |module_path, pins, version|
+          name = "br:mcr.microsoft.com/bicep/avm/res/#{module_path}"
+          requirement = { file: "../shared/modules.bicep", groups: [], source: nil }
+          member = Dependabot::Dependency.new(
+            name: name,
+            package_manager: "bicep_artifact",
+            version: version,
+            previous_version: pins.first,
+            requirements: [requirement.merge(requirement: version)],
+            previous_requirements: pins.map { |pin| requirement.merge(requirement: pin) },
+            metadata: { available_versions: [{ "version" => version, "target" => "#{name}:#{version}" }] }
+          )
+          described_class.new(
+            dependencies: [member], dependency_files: [entrypoint], credentials: [], repo_contents_path: repo_dir
+          ).updated_dependency_files
+        end
 
-        expect { updater.updated_dependency_files }.to raise_error(Dependabot::DependabotError, /write failed/)
-        expect(File.read(File.join(repo_dir, "infra/app/main.bicep"))).to include("0.9.1")
+        expect { update.call("network/virtual-network", %w(0.1.0 0.2.0), "0.11.0") }
+          .to raise_error(Dependabot::PrivateSourceBadResponse)
+        updated = update.call("storage/storage-account", ["0.9.1"], "0.10.0")
+        expect(updated.map(&:content)).to eq([source.sub("0.9.1", "0.10.0")])
       end
     end
 
